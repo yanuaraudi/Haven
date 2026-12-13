@@ -1,5 +1,6 @@
 use rand::RngCore;
 use uuid::Uuid;
+// use zeroize::Zeroize;
 use crate::crypto::{derive_key, encrypt_payload, decrypt_payload};
 use crate::models::VaultPayload;
 use crate::storage::{VaultHeader, save_vault_file, read_vault_file};
@@ -17,7 +18,7 @@ impl VaultEngine {
         let key = derive_key(password, &salt)?;
         let header = VaultHeader::new(vault_id, salt, nonce);
         let payload = VaultPayload::new(vault_name);
-        let json_bytes = serde_json::to_vec(&payload).map_err(|e| e.to_string())?;
+        let json_bytes = zeroize::Zeroizing::new(serde_json::to_vec(&payload).map_err(|e| e.to_string())?);
         let ciphertext = encrypt_payload(&key, &nonce, &json_bytes)?;
         save_vault_file(path, &header, &ciphertext)?;
         return Ok(VaultSession::new(header, payload, key))
@@ -26,7 +27,7 @@ impl VaultEngine {
     pub fn unlock_vault(path: &str, password: &str) -> Result<VaultSession, String> {
         let (header, ciphertext) = read_vault_file(path)?;
         let key = derive_key(password, &header.salt)?;
-        let decrypted_bytes = decrypt_payload(&key, &header.nonce, &ciphertext)?;
+        let decrypted_bytes = zeroize::Zeroizing::new(decrypt_payload(&key, &header.nonce, &ciphertext)?);
         let payload: VaultPayload = serde_json::from_slice(&decrypted_bytes).map_err(|e| e.to_string())?;
         return Ok(VaultSession::new(header, payload, key))
     }
@@ -35,7 +36,7 @@ impl VaultEngine {
         if !session.is_unlocked {
             return Err("Vault is locked".to_string());
         }
-        let json_bytes = serde_json::to_vec(&session.payload).map_err(|e| e.to_string())?;
+        let json_bytes = zeroize::Zeroizing::new(serde_json::to_vec(&session.payload).map_err(|e| e.to_string())?);
         let ciphertext = encrypt_payload(&session.key, &session.header.nonce, &json_bytes)?;
         save_vault_file(path, &session.header, &ciphertext)?;
         return Ok(())

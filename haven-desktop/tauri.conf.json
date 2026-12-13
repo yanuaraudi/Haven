@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "identifier": "com.haven.vault",
   "build": {
-    "frontendDist": "../ui"
+    "beforeDevCommand": "npm --prefix ui run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm --prefix ui run build",
+    "frontendDist": "../ui/dist"
   },
   "app": {
     "withGlobalTauri": true,
@@ -16,7 +19,9 @@
         "minWidth": 900,
         "minHeight": 600,
         "resizable": true,
-        "center": true
+        "center": true,
+        "decorations": false,
+        "shadow": true
       }
     ]
   }

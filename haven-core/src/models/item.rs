@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use crate::models::Field;
+use zeroize::Zeroize;
+use crate::models::field::{Field, FieldType};
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Item {
@@ -35,5 +36,17 @@ impl Item {
             created_at: now,
             updated_at: now,
         }
+    }
+
+    pub fn zeroize_fields(&mut self) {
+        self.title.zeroize();
+        for field in &mut self.fields {
+            field.name.zeroize();
+            field.value.zeroize();
+            if let FieldType::Custom(custom) = &mut field.field_type {
+                custom.zeroize();
+            }
+        }
+        self.fields.clear();
     }
 }

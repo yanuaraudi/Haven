@@ -1,6 +1,7 @@
 use crate::crypto::DerivedKey;
 use crate::models::VaultPayload;
 use crate::storage::VaultHeader;
+use zeroize::Zeroize;
 
 #[derive(Clone, Debug)]
 pub struct VaultSession {
@@ -22,6 +23,10 @@ impl VaultSession {
 
     pub fn lock(&mut self) {
         self.is_unlocked = false;
+        self.key.bytes.zeroize();
+        for item in &mut self.payload.items {
+            item.zeroize_fields();
+        }
         self.payload.items.clear();
     }
 }

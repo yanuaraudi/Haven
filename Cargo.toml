@@ -1,6 +1,6 @@
 [workspace]
 members = [
     "haven-core",
-
+    "haven-desktop",
 ]
 resolver = "2"

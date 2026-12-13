@@ -5,5 +5,8 @@ egs.rs
 .vscode/
 
 vaults/
-.hvlt
+*.hvlt
 vault.json
+
+ui/
+ui-scratch/

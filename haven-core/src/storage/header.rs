@@ -11,6 +11,7 @@ pub struct VaultHeader {
     pub salt: [u8; 16],
     pub nonce: [u8; 12],
     pub reserved: [u8; 16],
+    pub hint: String,
 }
 
 impl VaultHeader {
@@ -22,6 +23,7 @@ impl VaultHeader {
             salt,
             nonce,
             reserved: [0u8; 16],
+            hint: String::new(),
         }
     }
 
@@ -33,6 +35,7 @@ impl VaultHeader {
         header_bytes.extend_from_slice(&self.salt);
         header_bytes.extend_from_slice(&self.nonce);
         header_bytes.extend_from_slice(&self.reserved);
+        header_bytes.extend_from_slice(self.hint.as_bytes());
         return header_bytes;
     }
 
@@ -50,7 +53,7 @@ impl VaultHeader {
         let salt: [u8; 16] = bytes[23..39].try_into().unwrap();
         let nonce: [u8; 12] = bytes[39..51].try_into().unwrap();
         let reserved: [u8; 16] = bytes[51..67].try_into().unwrap();
-        return Ok(VaultHeader {magic, version, vault_id, salt, nonce, reserved})
-    } 
-
+        let hint: String = String::from_utf8(bytes[67..].to_vec()).map_err(|e| format!("Invalid Vault Hint: {}", e))?;
+        return Ok(VaultHeader {magic, version, vault_id, salt, nonce, reserved, hint})
+    }
 }
