@@ -1,5 +1,5 @@
 use std::fs;
-use crate::storage::header::{VaultHeader, HEADER_SIZE};
+use crate::storage::header::VaultHeader;
 
 pub fn save_vault_file(path: &str, header: &VaultHeader, encrypted_payload: &[u8]) -> Result<(), String> {
     let mut full_data = header.to_bytes();
@@ -13,8 +13,8 @@ pub fn save_vault_file(path: &str, header: &VaultHeader, encrypted_payload: &[u8
 
 pub fn read_vault_file(path: &str) -> Result<(VaultHeader, Vec<u8>), String> {
     let file_bytes = fs::read(path).map_err(|e| e.to_string())?;
-    let header = VaultHeader::from_bytes(&file_bytes)?;
-    let ciphertext = file_bytes[HEADER_SIZE..].to_vec();
+    let (header, header_len) = VaultHeader::from_bytes(&file_bytes)?;
+    let ciphertext = file_bytes[header_len..].to_vec();
     Ok((header, ciphertext))
 }
 
@@ -28,7 +28,7 @@ mod tests {
         let vault_id = Uuid::new_v4();
         let salt = [1u8; 16];
         let nonce = [2u8; 12];
-        let header = VaultHeader::new(vault_id, salt, nonce);
+        let header = VaultHeader::new(vault_id, salt, nonce, Some("First dog".to_string())).unwrap();
         let fake_payload = b"encrypted_payload_data";
 
         let test_file = "test_vault.hvlt";

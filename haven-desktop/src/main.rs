@@ -20,13 +20,18 @@ fn unlock_vault(state: State<'_, AppState>, path: String, mut password: String) 
 }
 
 #[tauri::command]
-fn create_vault(state: State<'_, AppState>, path: String, mut password: String, vault_name: String) -> Result<VaultPayload, String> {
-    let session = VaultEngine::create_vault(&path, &password, vault_name)?;
+fn create_vault(state: State<'_, AppState>, path: String, mut password: String, vault_name: String, hint: Option<String>) -> Result<VaultPayload, String> {
+    let session = VaultEngine::create_vault(&path, &password, vault_name, hint)?;
     password.zeroize();
     let payload = session.payload.clone();
     *state.session.lock().unwrap() = Some(session);
     *state.active_path.lock().unwrap() = Some(path);
     Ok(payload)
+}
+
+#[tauri::command]
+fn get_vault_hint(path: String) -> Result<Option<String>, String> {
+    VaultEngine::read_hint(&path)
 }
 
 #[tauri::command]
@@ -54,6 +59,11 @@ fn save_vault(
     }
     VaultEngine::save_session(session, path)?;
     Ok(())
+}
+
+#[tauri::command]
+fn check_vault_exists(path: String) -> bool {
+    std::path::Path::new(&path).is_file()
 }
 
 #[tauri::command]
@@ -112,6 +122,42 @@ fn start_dragging_window(window: tauri::Window) -> Result<(), String> {
 }
 
 #[tauri::command]
+fn clear_clipboard() -> Result<(), String> {
+    let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+    clipboard.clear().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !trimmed.starts_with("http://") && !trimmed.starts_with("https://") {
+        return Err("Only http:// and https:// URLs can be opened".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", trimmed])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(trimmed)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
 fn choose_vault_path(mode: String) -> Result<Option<String>, String> {
     if mode == "create" {
         let file = rfd::FileDialog::new()
@@ -129,6 +175,8 @@ fn choose_vault_path(mode: String) -> Result<Option<String>, String> {
     }
 }
 
+
+
 fn main() {
     tauri::Builder::default()
         .manage(AppState {
@@ -136,17 +184,25 @@ fn main() {
             active_path: Mutex::new(None),
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                use tauri::Emitter;
-                let _ = window.emit("close-requested", ());
-                api.prevent_close();
+            use tauri::Emitter;
+            match event {
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    let _ = window.emit("close-requested", ());
+                    api.prevent_close();
+                }
+                tauri::WindowEvent::Focused(false) => {
+                    let _ = window.emit("window-blurred", ());
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
             unlock_vault,
             create_vault,
+            get_vault_hint,
             save_vault,
             lock_vault,
+            check_vault_exists,
             list_items,
             add_item,
             choose_vault_path,
@@ -155,6 +211,8 @@ fn main() {
             close_window,
             force_close_window,
             start_dragging_window,
+            clear_clipboard,
+            open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri")
