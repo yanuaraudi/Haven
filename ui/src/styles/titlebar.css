@@ -1,0 +1,96 @@
+/* ─── FRAMELESS TITLEBAR ─────────────────────────────────────────── */
+#app-titlebar {
+  flex: 0 0 36px;
+  height: 36px;
+  width: 100%;
+  position: relative;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--canvas-deep);
+  border-bottom: 1px solid var(--line);
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+.titlebar-drag-zone {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+.sidebar-toggle-btn {
+  width: 28px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--surface-strong);
+  color: var(--ink-soft);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+  flex-shrink: 0;
+  transition: background-color 140ms, color 140ms, transform 120ms;
+}
+.sidebar-toggle-btn:hover {
+  background: var(--accent-wash);
+  color: var(--accent-strong);
+}
+.sidebar-toggle-btn:active {
+  transform: translateY(1px);
+}
+.titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+.titlebar-logo-img {
+  object-fit: contain;
+  display: block;
+}
+.titlebar-app-name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.titlebar-controls {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.titlebar-btn {
+  width: 46px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background-color 140ms, color 140ms;
+}
+.titlebar-btn:hover { background: var(--surface-strong); color: var(--ink); }
+.titlebar-close:hover { background: #e81123 !important; color: #fff !important; }
+
+.sidebar-mobile-toggle {
+  width: 36px;
+  height: 34px;
+  -webkit-app-region: no-drag;
+}
