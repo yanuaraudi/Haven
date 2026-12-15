@@ -13,14 +13,14 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: 0 24px 54px rgba(18, 22, 19, 0.22), 0 4px 12px rgba(18, 22, 19, 0.08);
+  box-shadow: 0 1px 2px rgba(18, 22, 19, 0.12), 0 12px 32px rgba(18, 22, 19, 0.18);
   animation: reveal 200ms var(--ease-out);
   max-height: calc(100dvh - 48px);
   overflow-y: auto;
 }
 .modal-core { padding: 26px 28px; display: flex; flex-direction: column; gap: 20px; }
 .modal-head { display: flex; align-items: center; justify-content: space-between; }
-.modal-head h3 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.025em; }
+.modal-head h3 { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 600; letter-spacing: -0.005em; }
 .close-btn {
   width: 32px; height: 32px; border: 0; border-radius: var(--radius-xs);
   color: var(--ink-soft); background: transparent; cursor: pointer; font-size: 18px;
@@ -45,7 +45,7 @@
 .confirmation-icon-plate.plate-info { background: var(--accent-wash); color: var(--accent-strong); }
 .confirmation-text-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .confirmation-eyebrow { font-size: 11px; font-weight: 700; color: var(--ink-faint); }
-.confirmation-title { margin: 0; font-size: 17.5px; font-weight: 700; color: var(--ink); line-height: 1.3; }
+.confirmation-title { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 600; color: var(--ink); line-height: 1.25; }
 .confirmation-copy { margin: 4px 0 0; color: var(--ink-soft); font-size: 13.5px; line-height: 1.55; }
 .confirmation-delete-btn { color: #fff !important; background: var(--danger) !important; border: 0 !important; }
 .confirmation-delete-btn:hover { background: #9e352e !important; }
@@ -64,7 +64,7 @@
   border-radius: 50%; background: var(--surface);
   border: 3px solid var(--accent);
 }
-.score-number { font-size: 20px; font-weight: 800; color: var(--ink); line-height: 1; }
+.score-number { font-family: var(--font-display); font-size: 22px; font-weight: 600; color: var(--ink); line-height: 1; }
 .score-label { font-size: 8px; font-family: var(--font-mono); color: var(--ink-faint); text-transform: uppercase; margin-top: 2px; }
 .audit-score-summary h4 { margin: 0 0 3px; font-size: 15px; font-weight: 700; }
 .audit-score-summary p { margin: 0; font-size: 12.5px; color: var(--ink-soft); }

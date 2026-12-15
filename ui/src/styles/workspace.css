@@ -35,8 +35,10 @@
 .workspace-title h2 {
   margin: 0;
   color: var(--ink);
-  font-size: 22px;
-  letter-spacing: -0.04em;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.1;
 }
 
@@ -172,7 +174,8 @@
   to   { opacity: 1; transform: translateY(0); }
 }
 .item-card {
-  padding: 10px 12px;
+  position: relative;
+  padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 0;
   background: transparent;
@@ -182,9 +185,19 @@
   animation-delay: calc(var(--item-index, 0) * 16ms);
 }
 .item-card:hover { background: var(--surface); }
+.item-card:active { background: var(--surface-strong); }
 .item-card.selected {
   background: var(--accent-wash);
-  border-left: 3.5px solid var(--accent);
+  border-left: 0;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.item-card.selected .item-card-title { font-weight: 700; }
+.item-dirty-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
 }
 .item-card-row { display: flex; align-items: center; gap: 10px; }
 .item-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -196,15 +209,16 @@
   border: 0;
 }
 .avatar-initial {
-  font-size: 14.5px; font-weight: 800; color: var(--accent); line-height: 1; user-select: none;
+  font-family: var(--font-display);
+  font-size: 16px; font-weight: 600; color: var(--accent); line-height: 1; user-select: none;
 }
 .item-card-body { flex: 1; min-width: 0; }
 .item-card-title { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item-card-sub { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 .item-card-meta { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .item-type-badge {
-  font-family: var(--font-mono); font-size: 10px; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.04em;
+  font-family: var(--font-sans); font-size: 11px; font-weight: 500;
+  letter-spacing: 0;
   padding: 0;
   background: transparent; color: var(--ink-faint);
 }
@@ -224,12 +238,43 @@
 .item-card-fav-btn.fav-active { color: #eab308; }
 
 .empty-list-notice {
-  padding: 32px 14px;
+  padding: 36px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   text-align: center;
   color: var(--ink-faint);
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.55;
 }
+.empty-list-notice .pill-cta-btn { margin-top: 10px; }
+.empty-list-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.item-card-meta .item-dirty-dot { margin-right: 2px; }
+
+.search-clear-btn {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--ink-faint);
+  cursor: pointer;
+  transition: background-color 120ms, color 120ms;
+}
+.search-clear-btn:hover { background: var(--surface-strong); color: var(--ink); }
+.search-nested-box input { padding-right: 36px; }
 
 /* ─── DETAIL PANE ────────────────────────────────────────────────── */
 .empty-state {
@@ -243,7 +288,8 @@
   color: var(--ink-faint);
   text-align: center;
 }
-.empty-state h3 { margin: 14px 0 4px; color: var(--ink); font-size: 15px; font-weight: 700; }
+.empty-state h3 { margin: 14px 0 4px; color: var(--ink); font-family: var(--font-display); font-size: 20px; font-weight: 600; }
+.empty-state .empty-state-action { margin-top: 14px; }
 .empty-state p { max-width: 260px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-faint); }
 .crest-empty-icon {
   width: 48px; height: 48px;
@@ -282,12 +328,13 @@
 }
 .detail-headings { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .detail-title-edit {
-  font-size: 19px; font-weight: 700; color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px; font-weight: 600; color: var(--ink);
   background: transparent;
   border: 0;
   border-radius: var(--radius-xs);
   padding: 2px 6px; margin-left: -6px;
-  width: 100%; letter-spacing: -0.02em;
+  width: 100%; letter-spacing: -0.005em;
   transition: background-color 140ms;
   min-height: auto;
 }
@@ -423,8 +470,8 @@
   justify-content: space-between;
 }
 .vault-field-label {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink-faint);
 }
 

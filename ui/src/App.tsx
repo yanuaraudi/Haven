@@ -127,6 +127,7 @@ export const App: React.FC = () => {
   const inactivityTimerRef = useRef<number | null>(null);
   const layoutRef = useRef<HTMLDivElement | null>(null);
   const getPendingDraftRef = useRef<(() => VaultItem | null) | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const showToast = useCallback((message: string, kind: ToastKind = 'info', title?: string) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -505,16 +506,23 @@ export const App: React.FC = () => {
   const auditReport = useMemo(() => runSecurityAudit(items), [items]);
 
   const headerText = useMemo(() => {
-    if (activeFilter.startsWith('category:')) {
-      const cat = categories.find((c) => c.id === activeFilter.slice(9));
-      return { heading: cat ? cat.name : 'Category', subheading: 'Filtered by category' };
+    const base = (() => {
+      if (activeFilter.startsWith('category:')) {
+        const cat = categories.find((c) => c.id === activeFilter.slice(9));
+        return { heading: cat ? cat.name : 'Category', subheading: 'Filtered by category' };
+      }
+      if (activeFilter.startsWith('tag:')) {
+        const tag = tags.find((t) => t.id === activeFilter.slice(4));
+        return { heading: tag ? `#${tag.name}` : 'Tag', subheading: 'Filtered by tag' };
+      }
+      return FILTER_HEADINGS[activeFilter] || FILTER_HEADINGS.all;
+    })();
+    if (searchQuery.trim()) {
+      const n = filteredItems.length;
+      return { ...base, subheading: `${n} ${n === 1 ? 'result' : 'results'} for \u201C${searchQuery.trim()}\u201D` };
     }
-    if (activeFilter.startsWith('tag:')) {
-      const tag = tags.find((t) => t.id === activeFilter.slice(4));
-      return { heading: tag ? `#${tag.name}` : 'Tag', subheading: 'Filtered by tag' };
-    }
-    return FILTER_HEADINGS[activeFilter] || FILTER_HEADINGS.all;
-  }, [activeFilter, categories, tags]);
+    return base;
+  }, [activeFilter, categories, tags, searchQuery, filteredItems.length]);
 
   const trySelectItem = useCallback(
     (id: string) => {
@@ -531,6 +539,74 @@ export const App: React.FC = () => {
     },
     [selectedItemId, isItemDirty],
   );
+
+  // List navigation & search shortcuts (declared after trySelectItem / filteredItems)
+  useEffect(() => {
+    if (!isUnlocked) return;
+    const modalOpen =
+      addItemOpen ||
+      customFieldOpen ||
+      auditOpen ||
+      settingsOpen ||
+      categoryTagOpen ||
+      generatorOpen ||
+      deleteTargetId !== null ||
+      unsavedAction !== null;
+
+    const isTyping = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      if (!el) return false;
+      return (
+        el.tagName === 'INPUT' ||
+        el.tagName === 'TEXTAREA' ||
+        el.tagName === 'SELECT' ||
+        el.isContentEditable
+      );
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (modalOpen) return;
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+
+      if ((mod && key === 'f') || (!mod && e.key === '/' && !isTyping(e.target))) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+      if (mod && key === 'n') {
+        e.preventDefault();
+        setAddItemOpen(true);
+        return;
+      }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !mod && !isTyping(e.target)) {
+        if (filteredItems.length === 0) return;
+        e.preventDefault();
+        const idx = filteredItems.findIndex((i) => i.id === selectedItemId);
+        const next =
+          e.key === 'ArrowDown'
+            ? Math.min(filteredItems.length - 1, idx + 1)
+            : Math.max(0, idx - 1);
+        trySelectItem(filteredItems[next].id);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    isUnlocked,
+    addItemOpen,
+    customFieldOpen,
+    auditOpen,
+    settingsOpen,
+    categoryTagOpen,
+    generatorOpen,
+    deleteTargetId,
+    unsavedAction,
+    filteredItems,
+    selectedItemId,
+    trySelectItem,
+  ]);
 
   // Item mutations
   const handleAddItem = (newItem: VaultItem) => {
@@ -710,11 +786,36 @@ export const App: React.FC = () => {
                   <path d="m21 21-4.3-4.3" />
                 </svg>
                 <input
+                  ref={searchInputRef}
                   type="text"
-                  placeholder="Search vault..."
+                  placeholder="Search vault...  (Ctrl+F)"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      setSearchQuery('');
+                      (e.target as HTMLInputElement).blur();
+                    }
+                  }}
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="search-clear-btn"
+                    aria-label="Clear search"
+                    title="Clear search (Esc)"
+                    onClick={() => {
+                      setSearchQuery('');
+                      searchInputRef.current?.focus();
+                    }}
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+                      <line x1="18" y1="6" x2="6" y2="18" />
+                      <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                  </button>
+                )}
               </div>
 
               <div className="header-controls-right">
@@ -769,6 +870,7 @@ export const App: React.FC = () => {
                 <button
                   type="button"
                   className="pill-cta-btn btn-primary-terracotta"
+                  title="Add Item (Ctrl+N)"
                   onClick={() => setAddItemOpen(true)}
                 >
                   <span className="btn-label-text">Add Item</span>
@@ -791,6 +893,16 @@ export const App: React.FC = () => {
                 selectedItemId={selectedItemId}
                 showUsername={prefs.showUsernameInList}
                 isHiddenMobile={mobileShowDetail}
+                dirtyItemId={isItemDirty ? selectedItemId : null}
+                emptyKind={
+                  items.length === 0
+                    ? 'vault'
+                    : searchQuery.trim()
+                      ? 'search'
+                      : 'filter'
+                }
+                onAddItem={() => setAddItemOpen(true)}
+                onClearSearch={() => setSearchQuery('')}
                 onSelectItem={trySelectItem}
                 onToggleFavorite={handleToggleFavorite}
               />

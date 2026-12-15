@@ -76,26 +76,28 @@
   background: rgba(255, 255, 255, 0.09);
 }
 .brand-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: #c3c9c1;
 }
 .brand-heading {
   margin: 10px 0 0;
-  font-size: clamp(42px, 6.2vw, 80px);
-  line-height: 0.93;
-  letter-spacing: -0.075em;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: clamp(48px, 7vw, 92px);
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  font-weight: 600;
 }
 .brand-subtext {
-  max-width: 270px;
+  max-width: 280px;
   margin: 18px 0 0;
-  font-size: 14.5px;
-  color: rgba(248, 247, 241, 0.68);
-  line-height: 1.7;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 17px;
+  color: rgba(248, 247, 241, 0.7);
+  line-height: 1.55;
 }
 
 .bezel-shell { background: transparent; }
@@ -123,8 +125,8 @@
   text-align: left;
   cursor: pointer;
   font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 600;
+  letter-spacing: 0;
   transition: color 160ms var(--ease-out);
 }
 .fluid-tab.active { color: var(--ink); }
@@ -139,7 +141,7 @@
 .auth-tab-content.active { display: flex; animation: reveal 300ms var(--ease-out); }
 @keyframes reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
-.auth-core .field-label-text { font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-soft); }
+.auth-core .field-label-text { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
 
 @keyframes shake-x {
   0%, 100% { transform: translateX(0); }
