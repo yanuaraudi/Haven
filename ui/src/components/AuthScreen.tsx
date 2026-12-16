@@ -1,7 +1,9 @@
 import React, { useState, useRef } from 'react';
 import type { RecentVault } from '../types/vault';
 import { tauriApi } from '../api/tauri';
+import { evaluatePasswordStrength } from '../utils/password';
 import { HintSetupModal } from './modals/HintSetupModal';
+import { EyeIcon } from './ActionIcons';
 
 interface AuthScreenProps {
   recentVaults: RecentVault[];
@@ -44,7 +46,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const unlockPassInputRef = useRef<HTMLInputElement>(null);
 
   const triggerError = (msg: string) => {
-    setErrorMsg(msg);
+    const lower = msg.toLowerCase();
+    let friendly = msg;
+    if (lower.includes('decryption failed')) {
+      friendly = 'Incorrect Master Password, or this vault file has been modified.';
+    } else if (lower.includes('invalid vault header') || lower.includes('header too short')) {
+      friendly = 'This file is not a valid Havens (.hvlt) vault.';
+    } else if (lower.includes('no such file') || lower.includes('cannot find the file')) {
+      friendly = 'Vault file could not be found at that path.';
+    }
+    setErrorMsg(friendly);
     setShakeKey((k) => k + 1);
   };
 
@@ -150,6 +161,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   const selectedFileName = unlockPath.split(/[/\\]/).pop() || 'vault.hvlt';
+  const createStrength = evaluatePasswordStrength(createPassword);
 
   return (
     <div id="auth-screen" className="screen active">
@@ -177,41 +189,64 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </svg>
           </button>
 
-          <div className="brand-crest-shell">
-            <div className="brand-crest-core">
-              <img
-                src="/logo_white_transparent_bg.png"
-                alt="Haven"
-                width={32}
-                height={32}
-                style={{ objectFit: 'contain', display: 'block', filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.25))' }}
-              />
-            </div>
+          <div className="brand-mark">
+            <img
+              src="/logo_white_transparent_bg.png"
+              alt="Haven"
+              width={36}
+              height={36}
+              style={{ objectFit: 'contain', display: 'block' }}
+            />
           </div>
-          <span className="brand-eyebrow">Private vault</span>
           <h1 className="brand-heading">HAVEN</h1>
-          <p className="brand-subtext">A quieter place for the things that matter.</p>
+          <p className="brand-subtext">Offline, zero-knowledge password vault.</p>
         </div>
 
         <div className="bezel-shell auth-shell">
           <div key={shakeKey} className={`bezel-core auth-core ${errorMsg ? 'shake-error' : ''}`}>
-            <div className="fluid-tab-bar">
+            <div className="fluid-tab-bar" role="tablist" aria-label="Vault authentication">
               <button
+                id="auth-tab-unlock"
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'unlock'}
+                aria-controls="auth-panel-unlock"
+                tabIndex={activeTab === 'unlock' ? 0 : -1}
                 className={`fluid-tab ${activeTab === 'unlock' ? 'active' : ''}`}
                 onClick={() => {
                   setActiveTab('unlock');
                   setErrorMsg('');
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+                    e.preventDefault();
+                    setActiveTab('create');
+                    setErrorMsg('');
+                    document.getElementById('auth-tab-create')?.focus();
+                  }
+                }}
               >
                 <span>Unlock Vault</span>
               </button>
               <button
+                id="auth-tab-create"
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'create'}
+                aria-controls="auth-panel-create"
+                tabIndex={activeTab === 'create' ? 0 : -1}
                 className={`fluid-tab ${activeTab === 'create' ? 'active' : ''}`}
                 onClick={() => {
                   setActiveTab('create');
                   setErrorMsg('');
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+                    e.preventDefault();
+                    setActiveTab('unlock');
+                    setErrorMsg('');
+                    document.getElementById('auth-tab-unlock')?.focus();
+                  }
                 }}
               >
                 <span>Create Vault</span>
@@ -219,10 +254,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
 
             {activeTab === 'unlock' && (
-              <div className="auth-tab-content active">
+              <div id="auth-panel-unlock" role="tabpanel" aria-labelledby="auth-tab-unlock" className="auth-tab-content active">
                 {recentVaults.length > 0 && !unlockPath && (
                   <div className="field-group">
-                    <label className="field-label-text">Recent Vaults</label>
+                    <span className="field-label-text">Recent Vaults</span>
                     <div className="recent-vaults-list">
                       {recentVaults.map((rv) => {
                         const filename = rv.path.split(/[/\\]/).pop() || rv.path;
@@ -243,6 +278,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             <button
                               type="button"
                               className="recent-vault-remove-btn"
+                              aria-label={`Remove ${filename} from recent list`}
                               title="Remove from recent list"
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -331,30 +367,35 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       <button
                         type="button"
                         className="eye-toggle-btn"
+                        aria-label={showUnlockPass ? 'Hide master password' : 'Show master password'}
+                        aria-pressed={showUnlockPass}
+                        title={showUnlockPass ? 'Hide password' : 'Show password'}
                         onClick={() => setShowUnlockPass((v) => !v)}
                       >
-                        <span>{showUnlockPass ? 'Hide' : 'Show'}</span>
+                        <EyeIcon open={showUnlockPass} />
                       </button>
                     </div>
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  className="pill-cta-btn btn-primary-terracotta"
-                  style={{ width: '100%' }}
-                  disabled={isBusy}
-                  onClick={handleUnlockCta}
-                >
-                  <span className="btn-label-text">
-                    {isBusy ? 'Unlocking...' : unlockPath ? 'Unlock Vault' : 'Choose Vault File'}
-                  </span>
-                </button>
+                {unlockPath && (
+                  <button
+                    type="button"
+                    className="pill-cta-btn btn-primary-terracotta"
+                    style={{ width: '100%' }}
+                    disabled={isBusy}
+                    onClick={handleUnlockCta}
+                  >
+                    <span className="btn-label-text">
+                      {isBusy ? 'Unlocking...' : 'Unlock Vault'}
+                    </span>
+                  </button>
+                )}
               </div>
             )}
 
             {activeTab === 'create' && (
-              <div className="auth-tab-content active">
+              <div id="auth-panel-create" role="tabpanel" aria-labelledby="auth-tab-create" className="auth-tab-content active">
                 <div className="field-group">
                   <label htmlFor="create-path" className="field-label-text">New Vault File Path (.hvlt)</label>
                   <div className="nested-input-box">
@@ -374,7 +415,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       Browse
                     </button>
                   </div>
-                  <span className="field-help">Pick a location and file name for the new vault.</span>
                 </div>
 
                 <div className="field-group">
@@ -388,17 +428,32 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       type={showCreatePass ? 'text' : 'password'}
                       id="create-password"
                       value={createPassword}
-                      placeholder="Create Master Password"
+                      placeholder="At least 6 characters (12+ recommended)"
                       onChange={(e) => setCreatePassword(e.target.value)}
                     />
                     <button
                       type="button"
                       className="eye-toggle-btn"
+                      aria-label={showCreatePass ? 'Hide master password' : 'Show master password'}
+                      aria-pressed={showCreatePass}
+                      title={showCreatePass ? 'Hide password' : 'Show password'}
                       onClick={() => setShowCreatePass((v) => !v)}
                     >
-                      <span>{showCreatePass ? 'Hide' : 'Show'}</span>
+                      <EyeIcon open={showCreatePass} />
                     </button>
                   </div>
+                  {createPassword.length > 0 && (
+                    <div className="auth-strength-row">
+                      <span>
+                        {createPassword.length < 12 || createStrength.score <= 2
+                          ? 'Recommended: 12+ characters with mixed case, numbers & symbols.'
+                          : 'Strong master password.'}
+                      </span>
+                      <span className="auth-strength-badge" style={{ color: createStrength.color }}>
+                        {createStrength.label}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="field-group">
@@ -411,7 +466,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       type={showCreatePass ? 'text' : 'password'}
                       id="create-confirm"
                       value={createConfirm}
-                      placeholder="Confirm Master Password"
+                      placeholder="Re-enter master password"
                       onChange={(e) => setCreateConfirm(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') handleCreateVault();
@@ -437,7 +492,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
             )}
 
-            {errorMsg && <div className="status-callout error-callout">{errorMsg}</div>}
+            {errorMsg && <div className="status-callout error-callout" role="alert">{errorMsg}</div>}
 
             {activeTab === 'unlock' && unlockPath && vaultHint && failedAttempts >= 2 && !hintRevealed && (
               <button
@@ -445,7 +500,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 className="vault-hint-prompt-btn"
                 onClick={() => setHintRevealed(true)}
               >
-                Need a reminder? Show password hint
+                Show password hint
               </button>
             )}
 

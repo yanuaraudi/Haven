@@ -57,17 +57,27 @@ function toBackendFieldType(type: CustomFieldType): BackendFieldType {
   }
 }
 
+function parseItemTypeId(value?: string | null): ItemTypeId | null {
+  if (!value) return null;
+  const v = value.trim().toLowerCase();
+  if (v === 'login' || v === 'secure_note' || v === 'credit_card' || v === 'server') {
+    return v;
+  }
+  if (v === 'note') return 'secure_note';
+  if (v === 'card') return 'credit_card';
+  return null;
+}
+
 export function normalizeItem(raw: BackendItem): VaultItem {
   let username = '';
   let password = '';
   let url = '';
   let notes = '';
-  let typeId: ItemTypeId | null = null;
+  let typeId: ItemTypeId | null = parseItemTypeId(raw.type_id);
   let usernameFid: string | undefined;
   let passwordFid: string | undefined;
   let urlFid: string | undefined;
   let notesFid: string | undefined;
-  let typeFid: string | undefined;
 
   const customFields: CustomField[] = [];
 
@@ -76,10 +86,8 @@ export function normalizeItem(raw: BackendItem): VaultItem {
     const fTypeStr = getFieldTypeString(field.field_type);
 
     if (fName === '_type' && fTypeStr === '_type') {
-      const val = field.value as ItemTypeId;
-      if (val === 'login' || val === 'secure_note' || val === 'credit_card' || val === 'server') {
-        typeId = val;
-        typeFid = field.id;
+      if (!typeId) {
+        typeId = parseItemTypeId(field.value);
       }
       continue;
     }
@@ -137,7 +145,6 @@ export function normalizeItem(raw: BackendItem): VaultItem {
     _password_fid: passwordFid,
     _url_fid: urlFid,
     _notes_fid: notesFid,
-    _type_fid: typeFid,
   };
 }
 
@@ -186,16 +193,10 @@ export function denormalizeItem(item: VaultItem): BackendItem {
     });
   }
 
-  fields.push({
-    id: ensureUuid(item._type_fid),
-    name: '_type',
-    field_type: { Custom: '_type' },
-    value: item.type_id,
-  });
-
   return {
     id: ensureUuid(item.id),
     title: item.title || 'Untitled Item',
+    type_id: item.type_id,
     category_id: item.category_id ? ensureUuid(item.category_id) : null,
     tag_ids: item.tag_ids.map((t) => ensureUuid(t)),
     fields,

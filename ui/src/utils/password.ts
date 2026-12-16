@@ -17,8 +17,8 @@ export function evaluatePasswordStrength(password: string): PasswordStrength {
   if (/[^A-Za-z0-9]/.test(password)) score += 1;
 
   if (score <= 1) return { label: 'Weak', color: 'var(--danger)', score };
-  if (score === 2) return { label: 'Fair', color: '#d97706', score };
-  if (score === 3 || score === 4) return { label: 'Good', color: 'var(--accent)', score };
+  if (score === 2) return { label: 'Fair', color: 'var(--warning)', score };
+  if (score === 3 || score === 4) return { label: 'Good', color: 'var(--accent-strong)', score };
   return { label: 'Strong', color: 'var(--success)', score };
 }
 

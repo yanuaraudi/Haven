@@ -7,6 +7,8 @@ use crate::models::field::{Field, FieldType};
 pub struct Item {
     pub id: Uuid,
     pub title: String,
+    #[serde(default)]
+    pub type_id: Option<String>,
     pub category_id: Option<Uuid>,
     pub tag_ids: Vec<Uuid>,
     pub fields: Vec<Field>,
@@ -28,6 +30,7 @@ impl Item {
         Item {
             id: Uuid::new_v4(),
             title,
+            type_id: None,
             category_id,
             tag_ids: Vec::new(),
             fields: Vec::new(),
@@ -40,6 +43,10 @@ impl Item {
 
     pub fn zeroize_fields(&mut self) {
         self.title.zeroize();
+        if let Some(ref mut t) = self.type_id {
+            t.zeroize();
+        }
+        self.type_id = None;
         for field in &mut self.fields {
             field.name.zeroize();
             field.value.zeroize();

@@ -24,3 +24,16 @@ ui/dist/
 ui/build/
 
 ui-scratch/
+
+error/
+
+.agent/
+.agents/
+.codex/
+.gemini/
+.impeccable/
+
+system_design.md
+design.md 
+PRODUCT.md
+UI_REFINEMENT_PLAN.md

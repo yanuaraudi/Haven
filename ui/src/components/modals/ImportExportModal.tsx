@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { VaultItem } from '../../types/vault';
 import { formatExportData, parseImportData } from '../../utils/importExport';
+import { Modal } from './Modal';
 
 interface ImportExportModalProps {
   open: boolean;
@@ -42,40 +43,64 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
     onCopyText(exported, `Exported ${exportFormat.toUpperCase()} data`);
   };
 
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, current: 'import' | 'export') => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next = current === 'import' ? 'export' : 'import';
+      setActiveTab(next);
+      document.getElementById(`import-export-tab-${next}`)?.focus();
+    }
+  };
+
   return (
-    <div className="modal-overlay active" onClick={onClose}>
-      <div className="bezel-shell modal-shell" onClick={(e) => e.stopPropagation()}>
-        <div className="bezel-core modal-core">
-          <div className="modal-head">
-            <h3>Import &amp; Export Vault Data</h3>
-            <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          </div>
+    <Modal open={open} labelledBy="import-export-modal-title" onClose={onClose}>
+      <div className="modal-head">
+        <h3 id="import-export-modal-title">Import &amp; Export Vault Data</h3>
+        <button type="button" className="close-btn" onClick={onClose} aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
 
-          <div className="modal-body">
-            <div className="fluid-tab-bar">
-              <button
-                type="button"
-                className={`fluid-tab ${activeTab === 'import' ? 'active' : ''}`}
-                onClick={() => setActiveTab('import')}
-              >
-                <span>Import</span>
-              </button>
-              <button
-                type="button"
-                className={`fluid-tab ${activeTab === 'export' ? 'active' : ''}`}
-                onClick={() => setActiveTab('export')}
-              >
-                <span>Export</span>
-              </button>
-            </div>
+      <div className="modal-body">
+        <div className="fluid-tab-bar" role="tablist" aria-label="Import or Export">
+          <button
+            id="import-export-tab-import"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'import'}
+            aria-controls="import-export-panel-import"
+            tabIndex={activeTab === 'import' ? 0 : -1}
+            className={`fluid-tab ${activeTab === 'import' ? 'active' : ''}`}
+            onClick={() => setActiveTab('import')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'import')}
+          >
+            <span>Import</span>
+          </button>
+          <button
+            id="import-export-tab-export"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'export'}
+            aria-controls="import-export-panel-export"
+            tabIndex={activeTab === 'export' ? 0 : -1}
+            className={`fluid-tab ${activeTab === 'export' ? 'active' : ''}`}
+            onClick={() => setActiveTab('export')}
+            onKeyDown={(e) => handleTabKeyDown(e, 'export')}
+          >
+            <span>Export</span>
+          </button>
+        </div>
 
-            {activeTab === 'import' ? (
-              <div className="auth-tab-content active">
+        {activeTab === 'import' ? (
+          <div
+            id="import-export-panel-import"
+            role="tabpanel"
+            aria-labelledby="import-export-tab-import"
+            className="auth-tab-content active"
+          >
                 <div className="field-group">
                   <label htmlFor="import-format-select" className="field-label-text">Format</label>
                   <select
@@ -109,8 +134,13 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
                   Start Import
                 </button>
               </div>
-            ) : (
-              <div className="auth-tab-content active">
+        ) : (
+          <div
+            id="import-export-panel-export"
+            role="tabpanel"
+            aria-labelledby="import-export-tab-export"
+            className="auth-tab-content active"
+          >
                 <div
                   className="status-callout"
                   style={{
@@ -153,13 +183,11 @@ export const ImportExportModal: React.FC<ImportExportModalProps> = ({
             )}
           </div>
 
-          <div className="modal-foot">
-            <button type="button" className="pill-cta-btn btn-secondary-terracotta" onClick={onClose}>
-              Close
-            </button>
-          </div>
-        </div>
+      <div className="modal-foot">
+        <button type="button" className="pill-cta-btn btn-secondary-terracotta" onClick={onClose}>
+          Close
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 };

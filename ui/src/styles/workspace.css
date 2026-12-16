@@ -113,7 +113,6 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-panel);
   overflow: hidden;
 }
 .asymmetrical-layout.is-resizing {
@@ -141,9 +140,11 @@
   transition: background-color 140ms, border-color 140ms;
 }
 .panel-resizer:hover,
-.panel-resizer.active {
+.panel-resizer.active,
+.panel-resizer:focus-visible {
   background: var(--accent-wash);
   border-left-color: var(--accent);
+  outline: none;
 }
 
 .detail-shell {
@@ -199,18 +200,40 @@
   background: var(--accent);
   flex-shrink: 0;
 }
-.item-card-row { display: flex; align-items: center; gap: 10px; }
+.item-card-row { display: flex; align-items: center; gap: 6px; }
+.item-card-select-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.item-card-select-btn:focus-visible { outline: none; }
+.item-card:has(.item-card-select-btn:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
 .item-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .item-crest-avatar {
-  width: 32px; height: 32px; flex-shrink: 0;
+  width: 24px; height: 24px; flex-shrink: 0;
   display: grid; place-items: center;
-  border-radius: 6px;
-  background: var(--accent-wash);
+  border-radius: 0;
+  background: transparent;
   border: 0;
+  color: var(--ink-soft);
 }
-.avatar-initial {
-  font-family: var(--font-display);
-  font-size: 16px; font-weight: 600; color: var(--accent); line-height: 1; user-select: none;
+.item-crest-avatar.type-login { color: var(--accent-strong); }
+.item-crest-avatar.type-secure_note { color: var(--success); }
+.item-crest-avatar.type-credit_card { color: var(--type-card); }
+.item-crest-avatar.type-server { color: var(--type-server); }
+.item-crest-avatar.large {
+  width: 30px; height: 30px;
 }
 .item-card-body { flex: 1; min-width: 0; }
 .item-card-title { font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -222,10 +245,10 @@
   padding: 0;
   background: transparent; color: var(--ink-faint);
 }
-.item-type-badge.type-login { color: var(--accent); }
+.item-type-badge.type-login { color: var(--accent-strong); }
 .item-type-badge.type-secure_note { color: var(--success); }
-.item-type-badge.type-credit_card { color: #2563eb; }
-.item-type-badge.type-server { color: #7c3aed; }
+.item-type-badge.type-credit_card { color: var(--type-card); }
+.item-type-badge.type-server { color: var(--type-server); }
 
 .item-card-fav-btn {
   border: 0; background: transparent; color: var(--ink-faint);
@@ -234,8 +257,8 @@
   cursor: pointer; padding: 2px; border-radius: 4px;
   transition: color 140ms, transform 120ms;
 }
-.item-card-fav-btn:hover { color: #eab308; transform: scale(1.15); }
-.item-card-fav-btn.fav-active { color: #eab308; }
+.item-card-fav-btn:hover { color: var(--star); transform: scale(1.15); }
+.item-card-fav-btn.fav-active { color: var(--star); }
 
 .empty-list-notice {
   padding: 36px 18px;
@@ -338,7 +361,8 @@
   transition: background-color 140ms;
   min-height: auto;
 }
-.detail-title-edit:focus { background: var(--surface-muted); outline: none; box-shadow: none; }
+.detail-title-edit:focus { background: var(--surface-muted); outline: none; }
+.detail-title-edit:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 .detail-meta-row {
   display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
 }
@@ -367,7 +391,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--shadow-toast);
   padding: 4px;
   display: flex;
   flex-direction: column;
@@ -538,7 +562,7 @@
 
 .action-btn-group { display: flex; gap: 4px; margin-left: auto; flex-shrink: 0; }
 
-.pill-badge-type { display: inline-block; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: transparent; }
+.pill-badge-type { display: inline-block; font-family: var(--font-sans); font-size: 11px; font-weight: 600; background: transparent; }
 
 .vault-notes-group {
   display: flex;
@@ -567,6 +591,9 @@
   gap: 8px;
   animation: reveal 180ms var(--ease-out);
 }
+.detail-card-view.has-floating-save {
+  padding-bottom: 68px;
+}
 @keyframes quake {
   0%, 100% { transform: translateX(0); }
   10% { transform: translateX(-10px); }
@@ -583,7 +610,7 @@
   animation: quake 520ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both !important;
 }
 .detail-save-floating .pill-cta-btn {
-  box-shadow: 0 4px 14px rgba(18, 22, 19, 0.14);
+  box-shadow: var(--shadow-floating);
 }
 .detail-dirty-notice { font-size: 12.5px; font-weight: 700; color: var(--accent); }
 .detail-save-actions { display: flex; gap: 8px; }

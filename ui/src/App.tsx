@@ -127,7 +127,14 @@ export const App: React.FC = () => {
   const inactivityTimerRef = useRef<number | null>(null);
   const layoutRef = useRef<HTMLDivElement | null>(null);
   const getPendingDraftRef = useRef<(() => VaultItem | null) | null>(null);
+  const addCustomFieldRef = useRef<((field: CustomField) => void) | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [generatorApplyCb, setGeneratorApplyCb] = useState<((pw: string) => void) | null>(null);
+
+  const openGeneratorForField = useCallback((onApply: (pw: string) => void) => {
+    setGeneratorApplyCb(() => onApply);
+    setGeneratorOpen(true);
+  }, []);
 
   const showToast = useCallback((message: string, kind: ToastKind = 'info', title?: string) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -325,9 +332,13 @@ export const App: React.FC = () => {
     };
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('pointercancel', handleMouseUp);
+    window.addEventListener('blur', handleMouseUp);
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('pointercancel', handleMouseUp);
+      window.removeEventListener('blur', handleMouseUp);
     };
   }, [isResizingList, listWidth]);
 
@@ -389,10 +400,23 @@ export const App: React.FC = () => {
     return () => window.clearTimeout(tick);
   }, [autoLockCountdown, executeLockVault]);
 
-  // Lock When Switching Away (Tauri window-blurred event + DOM blur fallback)
+  // Lock When Switching Away (auto-saves pending edits before locking so no data is lost)
   useEffect(() => {
     if (!isUnlocked || !prefs.lockOnBlur) return;
-    const onBlur = () => executeLockVault();
+    const onBlur = async () => {
+      if (isDirty || isItemDirty) {
+        const pending = getPendingDraftRef.current?.();
+        const nextItems = pending
+          ? items.map((it) => (it.id === pending.id ? pending : it))
+          : items;
+        try {
+          await persistVault(nextItems, categories, tags, vaultName, true);
+        } catch {
+          // still lock if save fails
+        }
+      }
+      executeLockVault();
+    };
     window.addEventListener('blur', onBlur);
 
     let unlisten: (() => void) | undefined;
@@ -409,7 +433,18 @@ export const App: React.FC = () => {
       window.removeEventListener('blur', onBlur);
       if (unlisten) unlisten();
     };
-  }, [isUnlocked, prefs.lockOnBlur, executeLockVault]);
+  }, [
+    isUnlocked,
+    prefs.lockOnBlur,
+    isDirty,
+    isItemDirty,
+    items,
+    categories,
+    tags,
+    vaultName,
+    persistVault,
+    executeLockVault,
+  ]);
 
   // Keyboard shortcuts
   useEffect(() => {
@@ -422,8 +457,16 @@ export const App: React.FC = () => {
         requestLockVault();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && isUnlocked) {
         e.preventDefault();
-        if (isDirty) {
-          persistVault(items, categories, tags, vaultName);
+        if (isDirty || isItemDirty) {
+          const pending = getPendingDraftRef.current?.();
+          const nextItems = pending
+            ? items.map((it) => (it.id === pending.id ? pending : it))
+            : items;
+          if (pending) {
+            setItems(nextItems);
+            setIsItemDirty(false);
+          }
+          persistVault(nextItems, categories, tags, vaultName);
         }
       } else if (e.key === 'Escape') {
         setAddItemOpen(false);
@@ -432,13 +475,15 @@ export const App: React.FC = () => {
         setSettingsOpen(false);
         setCategoryTagOpen(false);
         setGeneratorOpen(false);
+        setGeneratorApplyCb(null);
         setDeleteTargetId(null);
         setUnsavedAction(null);
+        setMobileSidebarOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isUnlocked, isDirty, requestLockVault, persistVault, items, categories, tags, vaultName]);
+  }, [isUnlocked, isDirty, isItemDirty, requestLockVault, persistVault, items, categories, tags, vaultName]);
 
   const handleCopyText = useCallback(
     async (value: string, label: string) => {
@@ -482,11 +527,24 @@ export const App: React.FC = () => {
       }
 
       if (!q) return true;
+      const tagMatch = item.tag_ids.some((tid) => {
+        const tag = tags.find((t) => t.id === tid);
+        return tag ? tag.name.toLowerCase().includes(q) : false;
+      });
+      const fieldMatch = item.fields.some((f) => {
+        if (f.label.toLowerCase().includes(q)) return true;
+        if (f.type !== 'password' && f.type !== 'totp' && f.value.toLowerCase().includes(q)) {
+          return true;
+        }
+        return false;
+      });
       return (
         item.title.toLowerCase().includes(q) ||
         item.username.toLowerCase().includes(q) ||
         item.url.toLowerCase().includes(q) ||
-        item.notes.toLowerCase().includes(q)
+        item.notes.toLowerCase().includes(q) ||
+        tagMatch ||
+        fieldMatch
       );
     });
 
@@ -496,7 +554,7 @@ export const App: React.FC = () => {
       if (sortBy === 'modified_desc') return b.modified_at - a.modified_at;
       return a.created_at - b.created_at;
     });
-  }, [items, activeFilter, searchQuery, sortBy]);
+  }, [items, tags, activeFilter, searchQuery, sortBy]);
 
   const selectedItem = useMemo(
     () => items.find((i) => i.id === selectedItemId) || null,
@@ -532,12 +590,13 @@ export const App: React.FC = () => {
       }
       if (isItemDirty) {
         setShakeSaveKey((k) => k + 1);
+        showToast('Save or discard your edits before switching items.', 'warning', 'Unsaved Edits');
         return;
       }
       setSelectedItemId(id);
       setMobileShowDetail(true);
     },
-    [selectedItemId, isItemDirty],
+    [selectedItemId, isItemDirty, showToast],
   );
 
   // List navigation & search shortcuts (declared after trySelectItem / filteredItems)
@@ -608,34 +667,33 @@ export const App: React.FC = () => {
     trySelectItem,
   ]);
 
-  // Item mutations
-  const handleAddItem = (newItem: VaultItem) => {
+  // Item mutations (single-step save to .hvlt)
+  const handleAddItem = async (newItem: VaultItem) => {
     const next = [newItem, ...items];
     setItems(next);
     setSelectedItemId(newItem.id);
-    setIsDirty(true);
     setMobileShowDetail(true);
-    showToast(`Added "${newItem.title}".`, 'success');
+    await persistVault(next, categories, tags, vaultName, true);
+    showToast(`Added and saved "${newItem.title}".`, 'success');
   };
 
-  const handleSaveItem = (updated: VaultItem) => {
+  const handleSaveItem = async (updated: VaultItem) => {
     const next = items.map((it) => (it.id === updated.id ? updated : it));
     setItems(next);
-    setIsDirty(true);
-    showToast(`Updated "${updated.title}".`, 'success');
+    setIsItemDirty(false);
+    await persistVault(next, categories, tags, vaultName, true);
+    showToast(`Saved "${updated.title}" to vault.`, 'success');
   };
 
-  const handleToggleFavorite = (id: string) => {
+  const handleToggleFavorite = async (id: string) => {
     const next = items.map((it) =>
       it.id === id ? { ...it, favorite: !it.favorite, modified_at: Math.floor(Date.now() / 1000) } : it,
     );
     setItems(next);
-    setIsDirty(true);
+    await persistVault(next, categories, tags, vaultName, true);
   };
 
-  const handleDuplicateItem = (id: string) => {
-    const orig = items.find((i) => i.id === id);
-    if (!orig) return;
+  const handleDuplicateItem = async (orig: VaultItem) => {
     const now = Math.floor(Date.now() / 1000);
     const copy: VaultItem = {
       ...JSON.parse(JSON.stringify(orig)),
@@ -649,25 +707,16 @@ export const App: React.FC = () => {
       _notes_fid: undefined,
       _type_fid: undefined,
     };
-    setItems([copy, ...items]);
+    const nextBase = items.map((it) => (it.id === orig.id ? orig : it));
+    const next = [copy, ...nextBase];
+    setItems(next);
     setSelectedItemId(copy.id);
-    setIsDirty(true);
+    setIsItemDirty(false);
+    await persistVault(next, categories, tags, vaultName, true);
     showToast(`Duplicated "${orig.title}".`, 'info');
   };
 
-  const handleToggleArchive = (id: string) => {
-    const target = items.find((i) => i.id === id);
-    if (!target) return;
-    const nextArchived = !target.archived;
-    const next = items.map((it) =>
-      it.id === id ? { ...it, archived: nextArchived, modified_at: Math.floor(Date.now() / 1000) } : it,
-    );
-    setItems(next);
-    setIsDirty(true);
-    showToast(nextArchived ? 'Item moved to Archive.' : 'Item restored from Archive.', 'info');
-  };
-
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTargetId) return;
     const target = items.find((i) => i.id === deleteTargetId);
     const next = items.filter((i) => i.id !== deleteTargetId);
@@ -675,47 +724,65 @@ export const App: React.FC = () => {
     if (selectedItemId === deleteTargetId) {
       setSelectedItemId(next[0]?.id ?? null);
       setMobileShowDetail(false);
+      setIsItemDirty(false);
     }
     setDeleteTargetId(null);
-    setIsDirty(true);
+    await persistVault(next, categories, tags, vaultName, true);
     showToast(`Deleted "${target?.title || 'item'}".`, 'warning');
   };
 
   const handleAddCustomField = (field: CustomField) => {
+    if (addCustomFieldRef.current) {
+      addCustomFieldRef.current(field);
+      return;
+    }
     if (!selectedItem) return;
+    const base = getPendingDraftRef.current?.() ?? selectedItem;
     const updated: VaultItem = {
-      ...selectedItem,
-      fields: [...selectedItem.fields, field],
+      ...base,
+      fields: [...base.fields, field],
       modified_at: Math.floor(Date.now() / 1000),
     };
     handleSaveItem(updated);
   };
 
-  // Categories & Tags mutations
-  const handleAddCategory = (name: string) => {
-    setCategories((prev) => [...prev, { id: ensureUuid(), name, description: null, icon: null, color: null }]);
-    setIsDirty(true);
+  // Categories & Tags mutations (single-step save to .hvlt)
+  const handleAddCategory = async (name: string) => {
+    const nextCategories = [
+      ...categories,
+      { id: ensureUuid(), name, description: null, icon: null, color: null },
+    ];
+    setCategories(nextCategories);
+    await persistVault(items, nextCategories, tags, vaultName, true);
   };
 
-  const handleDeleteCategory = (id: string) => {
-    setCategories((prev) => prev.filter((c) => c.id !== id));
-    setItems((prev) => prev.map((it) => (it.category_id === id ? { ...it, category_id: null } : it)));
-    if (activeFilter === `category:${id}`) setActiveFilter('all');
-    setIsDirty(true);
-  };
-
-  const handleAddTag = (name: string) => {
-    setTags((prev) => [...prev, { id: ensureUuid(), name, color: null }]);
-    setIsDirty(true);
-  };
-
-  const handleDeleteTag = (id: string) => {
-    setTags((prev) => prev.filter((t) => t.id !== id));
-    setItems((prev) =>
-      prev.map((it) => ({ ...it, tag_ids: it.tag_ids.filter((tid) => tid !== id) })),
+  const handleDeleteCategory = async (id: string) => {
+    const nextCategories = categories.filter((c) => c.id !== id);
+    const nextItems = items.map((it) =>
+      it.category_id === id ? { ...it, category_id: null } : it,
     );
+    setCategories(nextCategories);
+    setItems(nextItems);
+    if (activeFilter === `category:${id}`) setActiveFilter('all');
+    await persistVault(nextItems, nextCategories, tags, vaultName, true);
+  };
+
+  const handleAddTag = async (name: string) => {
+    const nextTags = [...tags, { id: ensureUuid(), name, color: null }];
+    setTags(nextTags);
+    await persistVault(items, categories, nextTags, vaultName, true);
+  };
+
+  const handleDeleteTag = async (id: string) => {
+    const nextTags = tags.filter((t) => t.id !== id);
+    const nextItems = items.map((it) => ({
+      ...it,
+      tag_ids: it.tag_ids.filter((tid) => tid !== id),
+    }));
+    setTags(nextTags);
+    setItems(nextItems);
     if (activeFilter === `tag:${id}`) setActiveFilter('all');
-    setIsDirty(true);
+    await persistVault(nextItems, categories, nextTags, vaultName, true);
   };
 
   return (
@@ -735,6 +802,7 @@ export const App: React.FC = () => {
       {mobileSidebarOpen && (
         <div
           className="sidebar-backdrop show"
+          aria-hidden="true"
           onClick={() => setMobileSidebarOpen(false)}
         />
       )}
@@ -756,7 +824,7 @@ export const App: React.FC = () => {
             tags={tags}
             activeFilter={activeFilter}
             auditScore={auditReport.score}
-            isDirty={isDirty}
+            isDirty={isDirty || isItemDirty}
             isSaving={isSaving}
             isCollapsed={sidebarCollapsed}
             isMobileOpen={mobileSidebarOpen}
@@ -767,9 +835,22 @@ export const App: React.FC = () => {
             onCloseMobile={() => setMobileSidebarOpen(false)}
             onOpenCategoryTagModal={() => setCategoryTagOpen(true)}
             onOpenSecurityAudit={() => setAuditOpen(true)}
-            onOpenGenerator={() => setGeneratorOpen(true)}
+            onOpenGenerator={() => {
+              setGeneratorApplyCb(null);
+              setGeneratorOpen(true);
+            }}
             onOpenSettings={() => setSettingsOpen(true)}
-            onSaveVault={() => persistVault(items, categories, tags, vaultName)}
+            onSaveVault={() => {
+              const pending = getPendingDraftRef.current?.();
+              const nextItems = pending
+                ? items.map((it) => (it.id === pending.id ? pending : it))
+                : items;
+              if (pending) {
+                setItems(nextItems);
+                setIsItemDirty(false);
+              }
+              persistVault(nextItems, categories, tags, vaultName);
+            }}
             onLockVault={requestLockVault}
           />
 
@@ -788,6 +869,7 @@ export const App: React.FC = () => {
                 <input
                   ref={searchInputRef}
                   type="text"
+                  aria-label="Search vault"
                   placeholder="Search vault...  (Ctrl+F)"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -856,19 +938,6 @@ export const App: React.FC = () => {
 
                 <button
                   type="button"
-                  className="theme-toggle"
-                  onClick={() => setSettingsOpen(true)}
-                  aria-label="Open Settings"
-                  title="Settings"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-                  </svg>
-                </button>
-
-                <button
-                  type="button"
                   className="pill-cta-btn btn-primary-terracotta"
                   title="Add Item (Ctrl+N)"
                   onClick={() => setAddItemOpen(true)}
@@ -901,8 +970,10 @@ export const App: React.FC = () => {
                       ? 'search'
                       : 'filter'
                 }
+                isFilteredView={activeFilter !== 'all'}
                 onAddItem={() => setAddItemOpen(true)}
                 onClearSearch={() => setSearchQuery('')}
+                onSearchAllItems={() => setActiveFilter('all')}
                 onSelectItem={trySelectItem}
                 onToggleFavorite={handleToggleFavorite}
               />
@@ -910,8 +981,27 @@ export const App: React.FC = () => {
               <div
                 className={`panel-resizer ${isResizingList ? 'active' : ''}`}
                 role="separator"
+                tabIndex={0}
                 aria-orientation="vertical"
                 aria-label="Resize items list"
+                aria-valuenow={listWidth}
+                aria-valuemin={210}
+                aria-valuemax={560}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    const delta = e.key === 'ArrowLeft' ? -16 : 16;
+                    setListWidth((prev) => {
+                      const next = Math.max(210, Math.min(560, prev + delta));
+                      try {
+                        localStorage.setItem('haven-list-width', String(next));
+                      } catch {
+                        // ignore
+                      }
+                      return next;
+                    });
+                  }
+                }}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   setIsResizingList(true);
@@ -925,14 +1015,14 @@ export const App: React.FC = () => {
                 isHiddenMobile={!mobileShowDetail}
                 shakeSaveKey={shakeSaveKey}
                 getPendingDraftRef={getPendingDraftRef}
+                addCustomFieldRef={addCustomFieldRef}
                 onDirtyChange={setIsItemDirty}
                 onBackMobile={() => setMobileShowDetail(false)}
                 onSaveItem={handleSaveItem}
-                onToggleFavorite={handleToggleFavorite}
                 onDuplicateItem={handleDuplicateItem}
-                onToggleArchive={handleToggleArchive}
                 onRequestDelete={(id) => setDeleteTargetId(id)}
                 onOpenAddCustomField={() => setCustomFieldOpen(true)}
+                onRequestGenerate={openGeneratorForField}
                 onCopyText={handleCopyText}
               />
             </div>
@@ -945,6 +1035,7 @@ export const App: React.FC = () => {
         open={addItemOpen}
         onClose={() => setAddItemOpen(false)}
         onAdd={handleAddItem}
+        onRequestGenerate={openGeneratorForField}
       />
 
       <CustomFieldModal
@@ -984,17 +1075,23 @@ export const App: React.FC = () => {
 
       <GeneratorModal
         open={generatorOpen}
-        onClose={() => setGeneratorOpen(false)}
+        onClose={() => {
+          setGeneratorOpen(false);
+          setGeneratorApplyCb(null);
+        }}
         onCopyText={handleCopyText}
+        onUsePassword={generatorApplyCb}
       />
 
       <ConfirmModal
         open={Boolean(deleteTargetId)}
         variant="danger"
-        eyebrow="Confirm Action"
+        eyebrow="Permanent Deletion"
         title="Delete Item Permanently?"
-        description="Havens does not have a Trash bin yet. Deleting this item will permanently remove it when you save."
+        description="This removes the item permanently. Haven has no Trash bin, so it cannot be recovered."
         confirmLabel="Delete Item"
+        busyLabel="Deleting..."
+        isBusy={isSaving}
         onCancel={() => setDeleteTargetId(null)}
         onConfirm={handleConfirmDelete}
       />
@@ -1010,6 +1107,8 @@ export const App: React.FC = () => {
             : 'You have unsaved changes. Locking now will discard them from memory.'
         }
         confirmLabel={unsavedAction === 'close' ? 'Save & Close' : 'Save & Lock'}
+        busyLabel="Saving..."
+        isBusy={isSaving}
         secondaryActionLabel={unsavedAction === 'close' ? 'Discard & Close' : 'Discard & Lock'}
         onCancel={() => setUnsavedAction(null)}
         onSecondaryAction={() => {
@@ -1040,8 +1139,12 @@ export const App: React.FC = () => {
       <LockingOverlay visible={isLocking} />
 
       {autoLockCountdown !== null && (
-        <div className="autolock-warning-hud" role="alert">
-          <div className="toast-icon-wrap" style={{ background: 'rgba(235, 140, 20, 0.16)', color: '#d97706' }}>
+        <div
+          className="autolock-warning-hud"
+          role={autoLockCountdown >= 14 || autoLockCountdown <= 5 ? 'alert' : 'status'}
+          aria-live={autoLockCountdown >= 14 || autoLockCountdown <= 5 ? 'assertive' : 'off'}
+        >
+          <div className="toast-icon-wrap" style={{ color: 'var(--warning)' }}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
@@ -1050,13 +1153,13 @@ export const App: React.FC = () => {
           <div className="toast-content">
             <div className="toast-title">Inactivity Auto-Lock</div>
             <div className="toast-msg">
-              Haven is idle and will lock in <strong>{autoLockCountdown}s</strong>. Move or press any key to stay unlocked.
+              No recent activity. Locking in <strong>{autoLockCountdown}s</strong> — move or press any key to cancel.
             </div>
           </div>
         </div>
       )}
 
-      <Toast toast={toast} onDismiss={() => setToast(null)} />
+      <Toast toast={toast} hasAutoLock={autoLockCountdown !== null} onDismiss={() => setToast(null)} />
     </div>
   );
 };

@@ -3,10 +3,13 @@ import { tauriApi } from '../api/tauri';
 import type {
   BackendCategory,
   BackendTag,
+  CustomField,
   ItemTypeId,
   VaultItem,
 } from '../types/vault';
 import { evaluatePasswordStrength } from '../utils/password';
+import { ItemTypeIcon } from './ItemTypeIcon';
+import { CopyIcon, EyeIcon, GenerateIcon } from './ActionIcons';
 
 interface ItemDetailProps {
   item: VaultItem | null;
@@ -15,14 +18,14 @@ interface ItemDetailProps {
   isHiddenMobile: boolean;
   shakeSaveKey: number;
   getPendingDraftRef?: React.MutableRefObject<(() => VaultItem | null) | null>;
+  addCustomFieldRef?: React.MutableRefObject<((field: CustomField) => void) | null>;
   onDirtyChange: (dirty: boolean) => void;
   onBackMobile: () => void;
   onSaveItem: (updated: VaultItem) => void;
-  onToggleFavorite: (id: string) => void;
-  onDuplicateItem: (id: string) => void;
-  onToggleArchive: (id: string) => void;
+  onDuplicateItem: (item: VaultItem) => void;
   onRequestDelete: (id: string) => void;
   onOpenAddCustomField: () => void;
+  onRequestGenerate?: (onApply: (pw: string) => void) => void;
   onCopyText: (value: string, label: string) => void;
 }
 
@@ -33,14 +36,14 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
   isHiddenMobile,
   shakeSaveKey,
   getPendingDraftRef,
+  addCustomFieldRef,
   onDirtyChange,
   onBackMobile,
   onSaveItem,
-  onToggleFavorite,
   onDuplicateItem,
-  onToggleArchive,
   onRequestDelete,
   onOpenAddCustomField,
+  onRequestGenerate,
   onCopyText,
 }) => {
   const [draft, setDraft] = useState<VaultItem | null>(item);
@@ -73,8 +76,18 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
         setTagPickerOpen(false);
       }
     };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setCatPickerOpen(false);
+        setTagPickerOpen(false);
+      }
+    };
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
   }, []);
 
   useEffect(() => {
@@ -91,6 +104,18 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
       getPendingDraftRef.current = null;
     };
   }, [getPendingDraftRef, isDirty, draft]);
+
+  useEffect(() => {
+    if (!addCustomFieldRef) return;
+    addCustomFieldRef.current = (field: CustomField) => {
+      setDraft((prev) => (prev ? { ...prev, fields: [...prev.fields, field] } : prev));
+      setIsDirty(true);
+      onDirtyChange(true);
+    };
+    return () => {
+      addCustomFieldRef.current = null;
+    };
+  }, [addCustomFieldRef, onDirtyChange]);
 
   const updateDraft = (patch: Partial<VaultItem>) => {
     setDraft((prev) => (prev ? { ...prev, ...patch } : prev));
@@ -153,7 +178,6 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
     );
   }
 
-  const initial = (draft.title || '?').trim().charAt(0).toUpperCase() || '?';
   const strength = evaluatePasswordStrength(draft.password);
   const currentCategory = categories.find((c) => c.id === draft.category_id);
   const assignedTags = tags.filter((t) => draft.tag_ids.includes(t.id));
@@ -164,11 +188,37 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
   });
 
   const showPrimaryFields = draft.type_id !== 'secure_note';
+  const usernameLabel =
+    draft.type_id === 'credit_card'
+      ? 'Cardholder Name'
+      : draft.type_id === 'server'
+        ? 'SSH User / Account'
+        : 'Username / Email';
+  const usernamePlaceholder =
+    draft.type_id === 'credit_card'
+      ? 'e.g. Alex Haven'
+      : draft.type_id === 'server'
+        ? 'e.g. ubuntu, root'
+        : 'e.g. dev@domain.com';
+  const passwordLabel =
+    draft.type_id === 'credit_card'
+      ? 'PIN / CVV'
+      : draft.type_id === 'server'
+        ? 'Passphrase / Password'
+        : 'Password';
+  const urlLabel =
+    draft.type_id === 'server'
+      ? 'Host / Endpoint'
+      : draft.type_id === 'credit_card'
+        ? 'Issuer / Portal URL'
+        : 'Website URL';
+  const urlPlaceholder =
+    draft.type_id === 'server' ? 'ssh://192.168.1.10' : 'https://example.com';
 
   return (
     <div id="detail-panel" className={`panel-shell detail-shell ${isHiddenMobile ? 'panel-hidden' : ''}`}>
       <div className="detail-core">
-        <div className="detail-card-view">
+        <div className={`detail-card-view ${isDirty ? 'has-floating-save' : ''}`}>
           <button type="button" className="detail-back-btn" onClick={onBackMobile}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M19 12H5M12 5l-7 7 7 7" />
@@ -178,19 +228,21 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
 
           <div className="detail-card-top">
             <div className="item-title-group">
-              <div className="item-crest-avatar large">
-                <span className="avatar-initial">{initial}</span>
+              <div className={`item-crest-avatar large type-${draft.type_id}`} aria-hidden="true">
+                <ItemTypeIcon typeId={draft.type_id} size={20} />
               </div>
               <div className="detail-headings">
                 <input
                   type="text"
                   className="detail-title-edit"
+                  aria-label="Item title"
                   value={draft.title}
                   onChange={(e) => updateDraft({ title: e.target.value })}
                 />
                 <div className="detail-meta-row">
                   <select
                     className="type-dropdown-pill"
+                    aria-label="Item type"
                     value={draft.type_id}
                     onChange={(e) => updateDraft({ type_id: e.target.value as ItemTypeId })}
                   >
@@ -204,15 +256,54 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                     <button
                       type="button"
                       className="category-chip-btn"
-                      onClick={() => setCatPickerOpen((v) => !v)}
+                      aria-haspopup="listbox"
+                      aria-expanded={catPickerOpen}
+                      onClick={() => {
+                        const next = !catPickerOpen;
+                        setCatPickerOpen(next);
+                        if (next) {
+                          window.setTimeout(() => {
+                            catWrapRef.current?.querySelector<HTMLButtonElement>('[role="option"]')?.focus();
+                          }, 0);
+                        }
+                      }}
                       title="Assign Category"
                     >
                       <span>{currentCategory ? currentCategory.name : '+ Category'}</span>
                     </button>
                     {catPickerOpen && (
-                      <div className="category-picker-dropdown">
+                      <div
+                        className="category-picker-dropdown"
+                        role="listbox"
+                        aria-label="Select category"
+                        onKeyDown={(e) => {
+                          const opts = Array.from(
+                            e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'),
+                          );
+                          const idx = opts.indexOf(document.activeElement as HTMLButtonElement);
+                          if (e.key === 'Escape') {
+                            e.preventDefault();
+                            setCatPickerOpen(false);
+                            catWrapRef.current?.querySelector<HTMLButtonElement>('.category-chip-btn')?.focus();
+                          } else if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            opts[(idx + 1) % opts.length]?.focus();
+                          } else if (e.key === 'ArrowUp') {
+                            e.preventDefault();
+                            opts[(idx - 1 + opts.length) % opts.length]?.focus();
+                          } else if (e.key === 'Home') {
+                            e.preventDefault();
+                            opts[0]?.focus();
+                          } else if (e.key === 'End') {
+                            e.preventDefault();
+                            opts[opts.length - 1]?.focus();
+                          }
+                        }}
+                      >
                         <button
                           type="button"
+                          role="option"
+                          aria-selected={!draft.category_id}
                           className={`cat-picker-item ${!draft.category_id ? 'active' : ''}`}
                           onClick={() => {
                             updateDraft({ category_id: null });
@@ -228,6 +319,8 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                             <button
                               key={cat.id}
                               type="button"
+                              role="option"
+                              aria-selected={draft.category_id === cat.id}
                               className={`cat-picker-item ${draft.category_id === cat.id ? 'active' : ''}`}
                               onClick={() => {
                                 updateDraft({ category_id: cat.id });
@@ -251,9 +344,11 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
               <button
                 type="button"
                 className="action-circle-btn fav-btn"
+                aria-label={draft.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                aria-pressed={draft.favorite}
                 title={draft.favorite ? 'Remove from Favorites' : 'Add to Favorites'}
-                style={{ color: draft.favorite ? '#eab308' : undefined }}
-                onClick={() => onToggleFavorite(draft.id)}
+                style={{ color: draft.favorite ? 'var(--star)' : undefined }}
+                onClick={() => updateDraft({ favorite: !draft.favorite })}
               >
                 <svg
                   width="14"
@@ -270,8 +365,9 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
               <button
                 type="button"
                 className="action-circle-btn"
+                aria-label="Duplicate item"
                 title="Duplicate"
-                onClick={() => onDuplicateItem(draft.id)}
+                onClick={() => onDuplicateItem({ ...draft, title: draft.title.trim() || 'Untitled Item' })}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
@@ -282,9 +378,11 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
               <button
                 type="button"
                 className="action-circle-btn"
+                aria-label={draft.archived ? 'Unarchive item' : 'Archive item'}
+                aria-pressed={draft.archived}
                 title={draft.archived ? 'Unarchive' : 'Archive'}
-                style={{ color: draft.archived ? 'var(--accent)' : undefined }}
-                onClick={() => onToggleArchive(draft.id)}
+                style={{ color: draft.archived ? 'var(--accent-strong)' : undefined }}
+                onClick={() => updateDraft({ archived: !draft.archived })}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="21 8 21 21 3 21 3 8" />
@@ -304,7 +402,7 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
           </div>
 
           <div className="tag-assignment-row">
-            <span className="field-label-text" style={{ fontSize: 10 }}>TAGS</span>
+            <span className="field-label-text">Tags</span>
             <div className="item-tags-inline">
               {assignedTags.map((t) => (
                 <span key={t.id} className="item-tag-chip">
@@ -326,13 +424,51 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
               <button
                 type="button"
                 className="tag-add-chip-btn"
-                onClick={() => setTagPickerOpen((v) => !v)}
+                aria-haspopup="listbox"
+                aria-expanded={tagPickerOpen}
+                onClick={() => {
+                  const next = !tagPickerOpen;
+                  setTagPickerOpen(next);
+                  if (next) {
+                    window.setTimeout(() => {
+                      tagWrapRef.current?.querySelector<HTMLButtonElement>('[role="option"]')?.focus();
+                    }, 0);
+                  }
+                }}
                 title="Add Tag"
               >
                 + Tag
               </button>
               {tagPickerOpen && (
-                <div className="category-picker-dropdown">
+                <div
+                  className="category-picker-dropdown"
+                  role="listbox"
+                  aria-label="Select tags"
+                  aria-multiselectable="true"
+                  onKeyDown={(e) => {
+                    const opts = Array.from(
+                      e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]'),
+                    );
+                    const idx = opts.indexOf(document.activeElement as HTMLButtonElement);
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setTagPickerOpen(false);
+                      tagWrapRef.current?.querySelector<HTMLButtonElement>('.tag-add-chip-btn')?.focus();
+                    } else if (opts.length > 0 && e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      opts[(idx + 1) % opts.length]?.focus();
+                    } else if (opts.length > 0 && e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      opts[(idx - 1 + opts.length) % opts.length]?.focus();
+                    } else if (opts.length > 0 && e.key === 'Home') {
+                      e.preventDefault();
+                      opts[0]?.focus();
+                    } else if (opts.length > 0 && e.key === 'End') {
+                      e.preventDefault();
+                      opts[opts.length - 1]?.focus();
+                    }
+                  }}
+                >
                   {tags.length === 0 ? (
                     <div className="cat-picker-none">No tags created yet</div>
                   ) : (
@@ -342,6 +478,8 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                         <button
                           key={t.id}
                           type="button"
+                          role="option"
+                          aria-selected={active}
                           className={`tag-picker-item ${active ? 'active' : ''}`}
                           onClick={() => {
                             const next = active
@@ -365,39 +503,45 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
               <div className="vault-section-group">
                 <div className="vault-field-row">
                   <div className="vault-field-header">
-                    <span className="vault-field-label">
-                      {draft.type_id === 'credit_card' ? 'Cardholder Name' : 'Username / Email'}
-                    </span>
+                    <label htmlFor="detail-username-input" className="vault-field-label">
+                      {usernameLabel}
+                    </label>
                   </div>
                   <div className="vault-field-content">
                     <input
+                      id="detail-username-input"
                       type="text"
                       className="field-input-clean"
-                      placeholder={draft.type_id === 'credit_card' ? 'e.g. Alex Haven' : 'e.g. dev@domain.com'}
+                      placeholder={usernamePlaceholder}
                       value={draft.username}
                       onChange={(e) => updateDraft({ username: e.target.value })}
                     />
                     <button
                       type="button"
                       className={`action-circle-btn copy-action-btn ${copiedKey === 'username' ? 'copy-flash' : ''}`}
-                      onClick={() => handleCopy('username', draft.username, 'Username')}
+                      aria-label={`Copy ${usernameLabel}`}
+                      title={copiedKey === 'username' ? 'Copied' : `Copy ${usernameLabel}`}
+                      onClick={() => handleCopy('username', draft.username, usernameLabel)}
                     >
-                      {copiedKey === 'username' ? 'Copied' : 'Copy'}
+                      <CopyIcon copied={copiedKey === 'username'} />
                     </button>
                   </div>
                 </div>
 
                 <div className="vault-field-row">
                   <div className="vault-field-header">
-                    <span className="vault-field-label">
-                      {draft.type_id === 'credit_card' ? 'PIN / CVV' : 'Password'}
-                    </span>
-                    <span className="pill-badge-type" style={{ color: strength.color }}>
-                      {strength.label}
-                    </span>
+                    <label htmlFor="detail-password-input" className="vault-field-label">
+                      {passwordLabel}
+                    </label>
+                    {draft.type_id !== 'credit_card' && (
+                      <span className="pill-badge-type" style={{ color: strength.color }}>
+                        {strength.label}
+                      </span>
+                    )}
                   </div>
                   <div className="vault-field-content">
                     <input
+                      id="detail-password-input"
                       type={showPass ? 'text' : 'password'}
                       className="field-mono-val field-input-clean"
                       placeholder="••••••••••••"
@@ -405,19 +549,35 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                       onChange={(e) => updateDraft({ password: e.target.value })}
                     />
                     <div className="action-btn-group">
+                      {onRequestGenerate && (
+                        <button
+                          type="button"
+                          className="action-circle-btn"
+                          aria-label={`Generate ${passwordLabel}`}
+                          title="Generate password"
+                          onClick={() => onRequestGenerate((pw) => updateDraft({ password: pw }))}
+                        >
+                          <GenerateIcon />
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="action-circle-btn"
+                        aria-label={showPass ? 'Hide password' : 'Show password'}
+                        aria-pressed={showPass}
+                        title={showPass ? 'Hide password' : 'Show password'}
                         onClick={() => setShowPass((v) => !v)}
                       >
-                        {showPass ? 'Hide' : 'Show'}
+                        <EyeIcon open={showPass} size={13} />
                       </button>
                       <button
                         type="button"
                         className={`action-circle-btn copy-action-btn ${copiedKey === 'password' ? 'copy-flash' : ''}`}
-                        onClick={() => handleCopy('password', draft.password, 'Password')}
+                        aria-label={`Copy ${passwordLabel}`}
+                        title={copiedKey === 'password' ? 'Copied' : `Copy ${passwordLabel}`}
+                        onClick={() => handleCopy('password', draft.password, passwordLabel)}
                       >
-                        {copiedKey === 'password' ? 'Copied' : 'Copy'}
+                        <CopyIcon copied={copiedKey === 'password'} />
                       </button>
                     </div>
                   </div>
@@ -425,15 +585,16 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
 
                 <div className="vault-field-row">
                   <div className="vault-field-header">
-                    <span className="vault-field-label">
-                      {draft.type_id === 'server' ? 'Host / Endpoint' : 'Website URL'}
-                    </span>
+                    <label htmlFor="detail-url-input" className="vault-field-label">
+                      {urlLabel}
+                    </label>
                   </div>
                   <div className="vault-field-content">
                     <input
+                      id="detail-url-input"
                       type="text"
                       className="field-input-clean"
-                      placeholder={draft.type_id === 'server' ? 'ssh://192.168.1.10' : 'https://example.com'}
+                      placeholder={urlPlaceholder}
                       value={draft.url}
                       onChange={(e) => updateDraft({ url: e.target.value })}
                     />
@@ -442,6 +603,7 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                         <button
                           type="button"
                           className="action-circle-btn"
+                          aria-label="Open URL in browser"
                           title="Open URL"
                           onClick={() => handleOpenUrl(draft.url)}
                         >
@@ -455,9 +617,11 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                       <button
                         type="button"
                         className={`action-circle-btn copy-action-btn ${copiedKey === 'url' ? 'copy-flash' : ''}`}
-                        onClick={() => handleCopy('url', draft.url, 'URL')}
+                        aria-label={`Copy ${urlLabel}`}
+                        title={copiedKey === 'url' ? 'Copied' : `Copy ${urlLabel}`}
+                        onClick={() => handleCopy('url', draft.url, urlLabel)}
                       >
-                        {copiedKey === 'url' ? 'Copied' : 'Copy'}
+                        <CopyIcon copied={copiedKey === 'url'} />
                       </button>
                     </div>
                   </div>
@@ -470,6 +634,7 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                 {draft.fields.map((cf) => {
                   const isSecret = cf.type === 'password' || cf.type === 'totp';
                   const revealed = Boolean(revealedCustomIds[cf.id]);
+                  const fieldInputId = `cf-input-${cf.id}`;
                   const updateCustomVal = (val: string) => {
                     const nextFields = draft.fields.map((f) =>
                       f.id === cf.id ? { ...f, value: val } : f,
@@ -480,14 +645,15 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                   return (
                     <div key={cf.id} className="vault-field-row">
                       <div className="vault-field-header">
-                        <span className="vault-field-label">{cf.label}</span>
+                        <label htmlFor={fieldInputId} className="vault-field-label">{cf.label}</label>
                         <span className="pill-badge-type" style={{ color: 'var(--ink-faint)' }}>
-                          {cf.type.toUpperCase()}
+                          {cf.type}
                         </span>
                       </div>
                       <div className={`vault-field-content ${cf.type === 'note' ? 'vault-field-content-note' : ''}`}>
                         {cf.type === 'note' ? (
                           <textarea
+                            id={fieldInputId}
                             className="custom-note-input"
                             rows={3}
                             placeholder="Write a note..."
@@ -496,6 +662,7 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                           />
                         ) : (
                           <input
+                            id={fieldInputId}
                             type={
                               isSecret
                                 ? revealed
@@ -524,6 +691,7 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                             <button
                               type="button"
                               className="action-circle-btn"
+                              aria-label={`Open ${cf.label} URL`}
                               title="Open URL"
                               onClick={() => handleOpenUrl(cf.value)}
                             >
@@ -538,6 +706,9 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                             <button
                               type="button"
                               className="action-circle-btn"
+                              aria-label={revealed ? `Hide ${cf.label}` : `Show ${cf.label}`}
+                              aria-pressed={revealed}
+                              title={revealed ? `Hide ${cf.label}` : `Show ${cf.label}`}
                               onClick={() =>
                                 setRevealedCustomIds((prev) => ({
                                   ...prev,
@@ -545,19 +716,22 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
                                 }))
                               }
                             >
-                              {revealed ? 'Hide' : 'Show'}
+                              <EyeIcon open={revealed} size={13} />
                             </button>
                           )}
                           <button
                             type="button"
                             className={`action-circle-btn ${copiedKey === cf.id ? 'copy-flash' : ''}`}
+                            aria-label={`Copy ${cf.label || 'custom field'}`}
+                            title={copiedKey === cf.id ? 'Copied' : `Copy ${cf.label || 'custom field'}`}
                             onClick={() => handleCopy(cf.id, cf.value, cf.label)}
                           >
-                            {copiedKey === cf.id ? 'Copied' : 'Copy'}
+                            <CopyIcon copied={copiedKey === cf.id} />
                           </button>
                           <button
                             type="button"
                             className="action-circle-btn"
+                            aria-label={`Remove ${cf.label}`}
                             title="Remove Custom Field"
                             onClick={() => {
                               updateDraft({
@@ -586,8 +760,9 @@ export const ItemDetail: React.FC<ItemDetailProps> = ({
             </div>
 
             <div className="vault-notes-group">
-              <span className="vault-field-label">Secure Notes</span>
+              <label htmlFor="detail-notes-input" className="vault-field-label">Secure Notes</label>
               <textarea
+                id="detail-notes-input"
                 className="notes-textarea"
                 placeholder="Encrypted notes, backup codes, or memo..."
                 value={draft.notes}

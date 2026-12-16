@@ -8,7 +8,13 @@ export const LockingOverlay: React.FC<LockingOverlayProps> = ({ visible }) => {
   if (!visible) return null;
 
   return (
-    <div id="locking-overlay" className="locking-splash-overlay">
+    <div
+      id="locking-overlay"
+      className="locking-splash-overlay"
+      role="status"
+      aria-live="assertive"
+      aria-busy="true"
+    >
       <div className="locking-splash-card">
         <div className="locking-splash-icon-wrap">
           <svg className="locking-splash-icon" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

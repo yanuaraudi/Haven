@@ -93,6 +93,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               className={`nav-pill ${activeFilter === 'all' ? 'active' : ''}`}
+              aria-current={activeFilter === 'all' ? 'page' : undefined}
               onClick={() => onSelectFilter('all')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -105,6 +106,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               className={`nav-pill ${activeFilter === 'logins' ? 'active' : ''}`}
+              aria-current={activeFilter === 'logins' ? 'page' : undefined}
               onClick={() => onSelectFilter('logins')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -117,6 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               className={`nav-pill ${activeFilter === 'notes' ? 'active' : ''}`}
+              aria-current={activeFilter === 'notes' ? 'page' : undefined}
               onClick={() => onSelectFilter('notes')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -132,6 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               className={`nav-pill ${activeFilter === 'cards' ? 'active' : ''}`}
+              aria-current={activeFilter === 'cards' ? 'page' : undefined}
               onClick={() => onSelectFilter('cards')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -145,6 +149,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               className={`nav-pill ${activeFilter === 'servers' ? 'active' : ''}`}
+              aria-current={activeFilter === 'servers' ? 'page' : undefined}
               onClick={() => onSelectFilter('servers')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -160,6 +165,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               className={`nav-pill ${activeFilter === 'favorites' ? 'active' : ''}`}
+              aria-current={activeFilter === 'favorites' ? 'page' : undefined}
               onClick={() => onSelectFilter('favorites')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -172,6 +178,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <button
               type="button"
               className={`nav-pill ${activeFilter === 'archived' ? 'active' : ''}`}
+              aria-current={activeFilter === 'archived' ? 'page' : undefined}
               onClick={() => onSelectFilter('archived')}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -209,6 +216,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   key={cat.id}
                   type="button"
                   className={`cat-pill ${activeFilter === filterKey ? 'active' : ''}`}
+                  aria-current={activeFilter === filterKey ? 'page' : undefined}
                   onClick={() => onSelectFilter(filterKey)}
                 >
                   <span>{cat.name}</span>
@@ -225,6 +233,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   key={tag.id}
                   type="button"
                   className={`tag-cloud-chip ${activeFilter === filterKey ? 'active' : ''}`}
+                  aria-current={activeFilter === filterKey ? 'page' : undefined}
                   onClick={() => onSelectFilter(filterKey)}
                 >
                   #{tag.name}
@@ -241,7 +250,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
               </svg>
-              <span>Security Audit</span>
+              <span className="nav-pill-title">Security Audit</span>
               <span className="pill-badge">{items.length > 0 ? `${auditScore}%` : '—'}</span>
             </button>
 
@@ -252,7 +261,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <polyline points="21 16 21 21 16 21" />
                 <line x1="15" y1="15" x2="21" y2="21" />
               </svg>
-              <span>Password Generator</span>
+              <span className="nav-pill-title">Password Generator</span>
             </button>
 
             <button type="button" className="nav-pill" onClick={onOpenSettings}>
@@ -260,7 +269,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <circle cx="12" cy="12" r="3" />
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
               </svg>
-              <span>Settings</span>
+              <span className="nav-pill-title">Settings</span>
             </button>
           </nav>
         </div>

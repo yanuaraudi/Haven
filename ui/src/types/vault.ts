@@ -16,6 +16,7 @@ export interface BackendField {
 export interface BackendItem {
   id: string;
   title: string;
+  type_id?: string | null;
   category_id: string | null;
   tag_ids: string[];
   fields: BackendField[];

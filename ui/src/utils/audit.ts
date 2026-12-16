@@ -7,7 +7,7 @@ export function runSecurityAudit(items: VaultItem[]): AuditReport {
   const passwordCounts = new Map<string, number>();
 
   for (const item of activeItems) {
-    if (item.password) {
+    if (item.type_id !== 'secure_note' && item.type_id !== 'credit_card' && item.password) {
       passwordCounts.set(item.password, (passwordCounts.get(item.password) || 0) + 1);
     }
   }
@@ -15,7 +15,7 @@ export function runSecurityAudit(items: VaultItem[]): AuditReport {
   let penalty = 0;
 
   for (const item of activeItems) {
-    if (item.type_id === 'secure_note') continue;
+    if (item.type_id === 'secure_note' || item.type_id === 'credit_card') continue;
 
     if (!item.password) {
       issues.push({

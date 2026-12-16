@@ -3,14 +3,20 @@ import type { ToastData } from '../types/vault';
 
 interface ToastProps {
   toast: ToastData | null;
+  hasAutoLock?: boolean;
   onDismiss: () => void;
 }
 
-export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
+export const Toast: React.FC<ToastProps> = ({ toast, hasAutoLock = false, onDismiss }) => {
   if (!toast) return null;
 
   return (
-    <div id="toast" className={`toast-card toast-${toast.kind}`} role="status" aria-live="polite">
+    <div
+      id="toast"
+      className={`toast-card toast-${toast.kind} ${hasAutoLock ? 'has-autolock' : ''}`.trim()}
+      role="status"
+      aria-live="polite"
+    >
       <div className="toast-icon-wrap">
         {toast.kind === 'success' ? (
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
